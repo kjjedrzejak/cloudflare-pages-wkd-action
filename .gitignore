@@ -1,0 +1,38 @@
+# OpenPGP / GnuPG - block secret keys, certificates, and temporary keyrings
+*.asc
+*.gpg
+*.kbx
+*.pgp
+*private*
+*secret*
+*revoke*
+.gnupg/
+gnupg-home/
+keys/
+pgp.txt
+
+# WKD build and local test artifacts
+dist/
+out/
+build/
+wkd-test/
+.well-known/
+_headers
+404.html
+
+# Environment variables and Cloudflare Wrangler
+.env
+.env.*
+.dev.vars
+.wrangler/
+*.pem
+*.key
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.idea/
+.vscode/
