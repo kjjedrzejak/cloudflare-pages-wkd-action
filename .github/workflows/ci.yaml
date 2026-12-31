@@ -32,3 +32,15 @@ jobs:
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run shellcheck
+        run: shellcheck scripts/build-wkd.sh tests/run-tests.sh
+
+      - name: Run functional tests
+        run: bash tests/run-tests.sh
