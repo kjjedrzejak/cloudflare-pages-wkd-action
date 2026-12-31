@@ -19,7 +19,7 @@ Designed for privacy-conscious mail setups where multiple aliases share a single
 
 ## Prerequisites
 
-- A Linux GitHub Actions runner (`ubuntu-latest`) with `bash`, `gpg` (GnuPG 2.2+), and `awk` preinstalled.
+- A Linux GitHub Actions runner (`ubuntu-latest`) with `bash`, `gpg` (GnuPG 2.2+), and `awk` preinstalled. The script exits with an error if GnuPG is older than 2.2.
 - An exported public OpenPGP key containing at least one active UID matching the target domain (and an encryption-capable subkey if correspondents are expected to encrypt mail).
 
 ## Quick Start
@@ -35,6 +35,9 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "keys/**"
+      - ".github/workflows/deploy.yaml"
   workflow_dispatch:
 
 permissions:
@@ -65,7 +68,7 @@ jobs:
           command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main
 ```
 
-> **Tip:** For strict reproducibility in production repositories, you can pin an exact Semantic Versioning tag (for example `@v1.0.0`) instead of the floating major tag `@v1`.
+> **Tip:** For strict reproducibility in production repositories, you can pin an exact Semantic Versioning tag (for example `@v1.0.1`) instead of the floating major tag `@v1`.
 
 ## Inputs
 
@@ -88,7 +91,7 @@ dist/
 ├── _headers
 └── .well-known/
     └── openpgpkey/
-        └── [example.com/](https://example.com/)
+        └── example.com/
             ├── policy
             └── hu/
                 ├── <32-char-zbase32-hash-1>
@@ -104,6 +107,15 @@ Export a clean ASCII-armored public key locally (do **not** use `--export-secret
 ```bash
 mkdir -p keys
 gpg --armor --export-options export-clean --export YOUR_KEY_FINGERPRINT > keys/public-pgp.txt
+```
+
+## Development
+
+Run the functional test suite (requires `gpg`; `shellcheck` is optional locally):
+
+```bash
+shellcheck scripts/build-wkd.sh tests/run-tests.sh
+bash tests/run-tests.sh
 ```
 
 ## Local Testing
@@ -123,7 +135,7 @@ env WKD_DOMAIN="example.com" \
 Inspect the exported binary packets to verify UID isolation:
 
 ```bash
-gpg --show-keys /tmp/wkd-test/.well-known/openpgpkey/[example.com/hu/](https://example.com/hu/)*
+gpg --show-keys /tmp/wkd-test/.well-known/openpgpkey/example.com/hu/*
 rm -rf /tmp/wkd-test
 ```
 
