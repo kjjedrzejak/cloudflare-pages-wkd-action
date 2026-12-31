@@ -13,12 +13,47 @@ if [ -z "$WKD_DOMAIN" ]; then
   exit 1
 fi
 
+WKD_DOMAIN_LOWER="$(printf '%s' "$WKD_DOMAIN" | tr '[:upper:]' '[:lower:]')"
+
+if ! [[ "$WKD_DOMAIN_LOWER" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
+  echo "::error::Invalid domain '${WKD_DOMAIN}'. Expected a plain DNS name such as example.com."
+  exit 1
+fi
+
+if [ "$WKD_MODE" != "advanced" ] && [ "$WKD_MODE" != "direct" ]; then
+  echo "::error::Unsupported wkd_mode '$WKD_MODE'. Use 'advanced' or 'direct'."
+  exit 1
+fi
+
+if [ "$ISOLATE_UIDS" != "true" ] && [ "$ISOLATE_UIDS" != "false" ]; then
+  echo "::error::Invalid isolate_uids '$ISOLATE_UIDS'. Use 'true' or 'false'."
+  exit 1
+fi
+
+if [ "$STANDALONE_WKD" != "true" ] && [ "$STANDALONE_WKD" != "false" ]; then
+  echo "::error::Invalid standalone_wkd '$STANDALONE_WKD'. Use 'true' or 'false'."
+  exit 1
+fi
+
 if [ -z "$KEY_FILE" ] || [ ! -s "$KEY_FILE" ]; then
   echo "::error::Public key file not found or empty: ${KEY_FILE:-<unset>}"
   exit 1
 fi
 
-WKD_DOMAIN_LOWER="$(printf '%s' "$WKD_DOMAIN" | tr '[:upper:]' '[:lower:]')"
+if ! command -v gpg > /dev/null 2>&1; then
+  echo "::error::gpg (GnuPG 2.2+) is required but was not found in PATH."
+  exit 1
+fi
+
+GPG_VERSION="$(gpg --version | head -n 1 | awk '{print $NF}')"
+GPG_MAJOR="${GPG_VERSION%%.*}"
+GPG_REST="${GPG_VERSION#*.}"
+GPG_MINOR="${GPG_REST%%.*}"
+if ! [[ "$GPG_MAJOR" =~ ^[0-9]+$ && "$GPG_MINOR" =~ ^[0-9]+$ ]] \
+  || [ "$GPG_MAJOR" -lt 2 ] || { [ "$GPG_MAJOR" -eq 2 ] && [ "$GPG_MINOR" -lt 2 ]; }; then
+  echo "::error::GnuPG 2.2 or newer is required (found: ${GPG_VERSION})."
+  exit 1
+fi
 
 GNUPGHOME="$(mktemp -d)"
 chmod 700 "$GNUPGHOME"
@@ -41,11 +76,10 @@ fi
 
 if [ "$WKD_MODE" = "advanced" ]; then
   WKD_BASE="${OUTPUT_DIR}/.well-known/openpgpkey/${WKD_DOMAIN_LOWER}"
-elif [ "$WKD_MODE" = "direct" ]; then
-  WKD_BASE="${OUTPUT_DIR}/.well-known/openpgpkey"
+  HEADERS_PREFIX="/.well-known/openpgpkey/${WKD_DOMAIN_LOWER}"
 else
-  echo "::error::Unsupported wkd_mode '$WKD_MODE'. Use 'advanced' or 'direct'."
-  exit 1
+  WKD_BASE="${OUTPUT_DIR}/.well-known/openpgpkey"
+  HEADERS_PREFIX="/.well-known/openpgpkey"
 fi
 
 mkdir -p "${WKD_BASE}/hu"
@@ -114,24 +148,16 @@ rm -f "$MAPPED_LIST"
 HEADERS_FILE="${OUTPUT_DIR}/_headers"
 touch "$HEADERS_FILE"
 
-if ! grep -q "/.well-known/openpgpkey/" "$HEADERS_FILE"; then
-  cat << 'EOF' >> "$HEADERS_FILE"
+if ! grep -qF -- "${HEADERS_PREFIX}/hu/*" "$HEADERS_FILE"; then
+  # Cloudflare Pages allows only one splat (*) per rule, so the domain is written literally.
+  cat << EOF >> "$HEADERS_FILE"
 
-/.well-known/openpgpkey/*/hu/*
+${HEADERS_PREFIX}/hu/*
   Access-Control-Allow-Origin: *
   Content-Type: application/octet-stream
   Cache-Control: public, max-age=3600
 
-/.well-known/openpgpkey/hu/*
-  Access-Control-Allow-Origin: *
-  Content-Type: application/octet-stream
-  Cache-Control: public, max-age=3600
-
-/.well-known/openpgpkey/*/policy
-  Access-Control-Allow-Origin: *
-  Content-Type: text/plain; charset=utf-8
-
-/.well-known/openpgpkey/policy
+${HEADERS_PREFIX}/policy
   Access-Control-Allow-Origin: *
   Content-Type: text/plain; charset=utf-8
 EOF
