@@ -10,6 +10,11 @@ trap 'rm -rf "$WORK"' EXIT
 FAILS=0
 pass() { echo "PASS: $1"; }
 fail() { echo "FAIL: $1"; FAILS=$((FAILS + 1)); }
+check() { # name, command...
+  local name="$1"
+  shift
+  if "$@"; then pass "$name"; else fail "$name"; fi
+}
 
 # Build a keyring with 2 UIDs in example.com and 1 in other.org.
 GEN="${WORK}/gen"
@@ -33,33 +38,33 @@ run() { # name, expected rc, env assignments...
 # 1. advanced mode
 OUT="${WORK}/adv"
 run "advanced mode succeeds" 0 WKD_DOMAIN=Example.com KEY_FILE="${WORK}/public.asc" OUTPUT_DIR="$OUT"
-[ "$(find "$OUT/.well-known/openpgpkey/example.com/hu" -type f | wc -l)" -eq 2 ] && pass "advanced: 2 hash files" || fail "advanced: 2 hash files"
-[ -f "$OUT/.well-known/openpgpkey/example.com/policy" ] && pass "advanced: policy exists" || fail "advanced: policy exists"
-[ -f "$OUT/404.html" ] && pass "advanced: 404.html exists" || fail "advanced: 404.html exists"
+check "advanced: 2 hash files" [ "$(find "$OUT/.well-known/openpgpkey/example.com/hu" -type f | wc -l)" -eq 2 ]
+check "advanced: policy exists" [ -f "$OUT/.well-known/openpgpkey/example.com/policy" ]
+check "advanced: 404.html exists" [ -f "$OUT/404.html" ]
 for f in "$OUT"/.well-known/openpgpkey/example.com/hu/*; do
   n="$(gpg --batch --with-colons --show-keys "$f" | grep -c '^uid:')"
-  [ "$n" -eq 1 ] && pass "advanced: $(basename "$f") has 1 UID" || fail "advanced: $(basename "$f") has $n UIDs"
+  check "advanced: $(basename "$f") has 1 UID (found $n)" [ "$n" -eq 1 ]
 done
 if grep -E '^/.*\*.*\*' "$OUT/_headers" > /dev/null; then fail "_headers has a rule with more than one splat"; else pass "_headers has one splat per rule"; fi
-grep -qxF '/.well-known/openpgpkey/example.com/hu/*' "$OUT/_headers" && pass "_headers advanced hu rule" || fail "_headers advanced hu rule"
+check "_headers advanced hu rule" grep -qxF '/.well-known/openpgpkey/example.com/hu/*' "$OUT/_headers"
 
 # 2. direct mode
 OUT="${WORK}/direct"
 run "direct mode succeeds" 0 WKD_DOMAIN=example.com KEY_FILE="${WORK}/public.asc" OUTPUT_DIR="$OUT" WKD_MODE=direct
-[ "$(find "$OUT/.well-known/openpgpkey/hu" -type f | wc -l)" -eq 2 ] && pass "direct: 2 hash files" || fail "direct: 2 hash files"
-grep -qxF '/.well-known/openpgpkey/hu/*' "$OUT/_headers" && pass "_headers direct hu rule" || fail "_headers direct hu rule"
+check "direct: 2 hash files" [ "$(find "$OUT/.well-known/openpgpkey/hu" -type f | wc -l)" -eq 2 ]
+check "_headers direct hu rule" grep -qxF '/.well-known/openpgpkey/hu/*' "$OUT/_headers"
 
 # 3. standalone_wkd=false and idempotent _headers
 OUT="${WORK}/nostandalone"
 run "standalone_wkd=false succeeds" 0 WKD_DOMAIN=example.com KEY_FILE="${WORK}/public.asc" OUTPUT_DIR="$OUT" STANDALONE_WKD=false
-[ ! -e "$OUT/404.html" ] && pass "no 404.html when standalone_wkd=false" || fail "no 404.html when standalone_wkd=false"
+check "no 404.html when standalone_wkd=false" test ! -e "$OUT/404.html"
 run "second run succeeds" 0 WKD_DOMAIN=example.com KEY_FILE="${WORK}/public.asc" OUTPUT_DIR="$OUT" STANDALONE_WKD=false
-[ "$(grep -cxF '/.well-known/openpgpkey/example.com/hu/*' "$OUT/_headers")" -eq 1 ] && pass "_headers not duplicated" || fail "_headers not duplicated"
+check "_headers not duplicated" [ "$(grep -cxF '/.well-known/openpgpkey/example.com/hu/*' "$OUT/_headers")" -eq 1 ]
 
 # 4. negative cases
 run "unknown domain fails" 1 WKD_DOMAIN=nomatch.test KEY_FILE="${WORK}/public.asc" OUTPUT_DIR="${WORK}/neg1"
 run "path traversal domain rejected" 1 WKD_DOMAIN='../../x' KEY_FILE="${WORK}/public.asc" OUTPUT_DIR="${WORK}/neg2"
-[ ! -e "${WORK}/neg2" ] && pass "traversal domain created no output" || fail "traversal domain created no output"
+check "traversal domain created no output" test ! -e "${WORK}/neg2"
 run "invalid wkd_mode rejected" 1 WKD_DOMAIN=example.com KEY_FILE="${WORK}/public.asc" OUTPUT_DIR="${WORK}/neg3" WKD_MODE=bogus
 run "invalid isolate_uids rejected" 1 WKD_DOMAIN=example.com KEY_FILE="${WORK}/public.asc" OUTPUT_DIR="${WORK}/neg4" ISOLATE_UIDS=yes
 run "invalid standalone_wkd rejected" 1 WKD_DOMAIN=example.com KEY_FILE="${WORK}/public.asc" OUTPUT_DIR="${WORK}/neg5" STANDALONE_WKD=1
