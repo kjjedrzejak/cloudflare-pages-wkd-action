@@ -1,6 +1,6 @@
 # OpenPGP WKD Builder for Cloudflare Pages
 
-[![CI](https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/actions/workflows/ci.yml)
+[![CI](https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/actions/workflows/ci.yaml)
 
 A composite GitHub Action that generates static [OpenPGP Web Key Directory (WKD)](https://datatracker.ietf.org/doc/html/draft-koch-openpgp-webkey-service) structures from a public keyring, ready for zero-runtime deployment on **Cloudflare Pages**.
 
