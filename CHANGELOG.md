@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-31
+
+### Fixed
+
+- `_headers` rules for hash files and `policy` no longer use two splats (`*`) in one URL pattern, which Cloudflare Pages does not support. Rules are now generated for the selected `wkd_mode` with the domain written literally.
+- README: removed broken nested markdown links from the output tree and the `gpg --show-keys` example.
+
+### Added
+
+- Input validation for `domain` (plain DNS name, prevents path traversal), `isolate_uids` and `standalone_wkd`; all inputs are checked before any file is written.
+- GnuPG presence and version (2.2+) check.
+- Functional test suite (`tests/run-tests.sh`) and a CI `test` job running it together with `shellcheck`.
+- README: `paths` filter in the deploy workflow example and a Development section.
+
 ## [1.0.0] - 2026-12-31
 
 ### Added
@@ -17,5 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Build-time safety checks in `scripts/build-wkd.sh` verifying binary output format, isolated UID count, and absence of secret key material.
 - Automatic Cloudflare Pages `_headers` generation (`Content-Type: application/octet-stream`, `Access-Control-Allow-Origin: *`, cache headers) and optional empty `404.html` (`standalone_wkd`) to disable SPA fallback routing.
 
-[Unreleased]: https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/releases/tag/v1.0.0
