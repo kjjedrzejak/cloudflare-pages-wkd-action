@@ -133,10 +133,10 @@ Once your Cloudflare Pages project is live and its custom domain (`openpgpkey.ex
 
 ```bash
 # 1. Check policy file headers and CORS
-curl -sI [https://openpgpkey.example.com/.well-known/openpgpkey/example.com/policy](https://openpgpkey.example.com/.well-known/openpgpkey/example.com/policy)
+curl -sI https://openpgpkey.example.com/.well-known/openpgpkey/example.com/policy
 
 # 2. Confirm HTTP 404 for non-existent WKD hashes
-curl -sI [https://openpgpkey.example.com/.well-known/openpgpkey/example.com/hu/00000000000000000000000000000000](https://openpgpkey.example.com/.well-known/openpgpkey/example.com/hu/00000000000000000000000000000000)
+curl -sI https://openpgpkey.example.com/.well-known/openpgpkey/example.com/hu/00000000000000000000000000000000
 
 # 3. Test live WKD lookup in a clean temporary GnuPG home
 TMP_GPG="$(mktemp -d)" && chmod 700 "$TMP_GPG"
