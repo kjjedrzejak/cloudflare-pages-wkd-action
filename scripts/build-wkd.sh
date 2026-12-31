@@ -27,7 +27,8 @@ trap 'rm -rf "$GNUPGHOME"' EXIT
 
 gpg --batch --quiet --import "$KEY_FILE"
 
-if gpg --batch --list-secret-keys --with-colons | grep -q '^sec:'; then
+SECRET_KEYS="$(gpg --batch --list-secret-keys --with-colons)"
+if grep -q '^sec:' <<< "$SECRET_KEYS"; then
   echo "::error::Secret key material detected in $KEY_FILE! Aborting build."
   exit 1
 fi
