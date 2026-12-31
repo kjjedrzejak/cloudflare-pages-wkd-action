@@ -25,7 +25,7 @@ chmod 700 "$GNUPGHOME"
 export GNUPGHOME
 trap 'rm -rf "$GNUPGHOME"' EXIT
 
-gpg --batch --import "$KEY_FILE"
+gpg --batch --quiet --import "$KEY_FILE"
 
 if gpg --batch --list-secret-keys --with-colons | grep -q '^sec:'; then
   echo "::error::Secret key material detected in $KEY_FILE! Aborting build."
