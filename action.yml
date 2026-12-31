@@ -1,0 +1,45 @@
+name: "OpenPGP WKD Builder for Cloudflare Pages"
+description: "Generates binary Web Key Directory (WKD) structures with UID isolation and Cloudflare Pages headers."
+
+branding:
+  icon: "lock"
+  color: "orange"
+
+inputs:
+  domain:
+    description: "Target mail domain for WKD generation (e.g. example.com)"
+    required: true
+  key_file:
+    description: "Path to the public OpenPGP keyring file"
+    required: false
+    default: "keys/public-pgp.txt"
+  wkd_mode:
+    description: "WKD lookup method: 'advanced' (openpgpkey.<domain>) or 'direct' (<domain>)"
+    required: false
+    default: "advanced"
+  output_dir:
+    description: "Output directory deployed to Cloudflare Pages"
+    required: false
+    default: "dist"
+  isolate_uids:
+    description: "Export each WKD hash containing only its matching UID ('true' or 'false')"
+    required: false
+    default: "true"
+  standalone_wkd:
+    description: "Generate empty 404.html to disable Cloudflare Pages SPA fallback"
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Generate and validate OpenPGP WKD
+      shell: bash
+      env:
+        WKD_DOMAIN: ${{ inputs.domain }}
+        KEY_FILE: ${{ inputs.key_file }}
+        WKD_MODE: ${{ inputs.wkd_mode }}
+        OUTPUT_DIR: ${{ inputs.output_dir }}
+        ISOLATE_UIDS: ${{ inputs.isolate_uids }}
+        STANDALONE_WKD: ${{ inputs.standalone_wkd }}
+      run: bash "${{ github.action_path }}/scripts/build-wkd.sh"
