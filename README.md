@@ -46,7 +46,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build isolated WKD structure
-        uses: YOUR_GITHUB_USERNAME/cloudflare-pages-wkd-action@v1
+        uses: kjjedrzejak/cloudflare-pages-wkd-action@v1
         with:
           domain: "example.com"
           key_file: "keys/public-pgp.txt"
