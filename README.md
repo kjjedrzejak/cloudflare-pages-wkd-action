@@ -2,42 +2,26 @@
 
 [![CI](https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/kjjedrzejak/cloudflare-pages-wkd-action/actions/workflows/ci.yaml)
 
-A composite GitHub Action that generates static [OpenPGP Web Key Directory (WKD)](https://datatracker.ietf.org/doc/html/draft-koch-openpgp-webkey-service) structures from a public keyring, ready for zero-runtime deployment on **Cloudflare Pages**.
+A composite GitHub Action that builds a static [OpenPGP Web Key Directory (WKD)](https://datatracker.ietf.org/doc/html/draft-koch-openpgp-webkey-service) from a public key, ready to deploy on **Cloudflare Pages**. It is meant for setups where several mail aliases share one primary key and you do not want every published key file to list all of them.
 
-Designed for privacy-conscious mail setups where multiple aliases share a single OpenPGP primary key without exposing the full list of email identities in every published key packet.
+## Features
 
-## Key Features
+- **`advanced` and `direct` WKD modes** (`openpgpkey.<domain>` or the root domain).
+- **Per-hash UID isolation:** each hash file contains only the UID that matches it.
+- **Build-time checks:** runs in a throwaway `GNUPGHOME`, aborts on secret key material, verifies binary output and the UID count, validates inputs, and requires GnuPG 2.2 or newer.
+- **Cloudflare Pages assets:** writes `_headers` (CORS, `application/octet-stream`, cache) and an optional empty `404.html`.
 
-- **Advanced & Direct WKD Modes:** Generates directory trees for dedicated `openpgpkey.<domain>` subdomains (`advanced`, default) or root domains (`direct`).
-- **Per-Hash UID Isolation:** Uses GnuPG export filters (`keep-uid=mbox=...`) so each 32-character Z-Base-32 hash file contains only its matching email UID rather than leaking sibling aliases.
-- **Build-Time Safety Guards:**
-  - Runs inside an ephemeral, isolated `GNUPGHOME` cleaned up on exit.
-  - Aborts immediately if secret key material (`sec`) is detected in the input file.
-  - Verifies binary OpenPGP output (rejecting accidental ASCII-armored exports) and validates the expected UID count per file.
-  - Suppresses GnuPG import logs (`--quiet`) so primary UIDs are not printed in CI logs.
-- **Cloudflare Pages Native Assets:** Appends required CORS (`Access-Control-Allow-Origin: *`) and `Content-Type: application/octet-stream` rules to `_headers` and optionally creates an empty `404.html` to disable SPA fallback routing on standalone WKD projects.
+## Quick start
 
-## Prerequisites
-
-- A Linux GitHub Actions runner (`ubuntu-latest`) with `bash`, `gpg` (GnuPG 2.2+), and `awk` preinstalled. The script exits with an error if GnuPG is older than 2.2.
-- An exported public OpenPGP key containing at least one active UID matching the target domain (and an encryption-capable subkey if correspondents are expected to encrypt mail).
-
-## Quick Start
-
-### Standalone WKD Subdomain (`advanced` mode)
-
-Deploy WKD to a dedicated Cloudflare Pages project attached to `openpgpkey.example.com`:
+Requires a Linux runner with `gpg` 2.2+ (`ubuntu-latest` works) and a tracked public key file. Set up the Cloudflare Pages project, API token and GitHub secrets first, as described in the [deployment guide](./docs/deployment.md).
 
 ```yaml
-name: Deploy OpenPGP WKD
+name: Deploy WKD
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - "keys/**"
-      - ".github/workflows/deploy.yaml"
+    branches: [main]
+    paths: ["keys/**", ".github/workflows/deploy.yaml"]
   workflow_dispatch:
 
 permissions:
@@ -47,119 +31,61 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Build isolated WKD structure
-        uses: kjjedrzejak/cloudflare-pages-wkd-action@v1
+      - uses: kjjedrzejak/cloudflare-pages-wkd-action@v1
         with:
           domain: "example.com"
           key_file: "keys/public-pgp.txt"
-          wkd_mode: "advanced"
-          output_dir: "dist"
-          isolate_uids: "true"
-          standalone_wkd: "true"
 
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+      - uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main
 ```
 
-> **Tip:** For strict reproducibility in production repositories, you can pin an exact Semantic Versioning tag (for example `@v1.0.1`) instead of the floating major tag `@v1`.
+Use an exact tag such as `@v1.0.1` instead of `@v1` if you want fully reproducible builds. The guide also shows a two-job layout that only builds on pull requests.
 
 ## Inputs
 
 | Input | Required | Default | Description |
 | :--- | :---: | :---: | :--- |
-| `domain` | **Yes** | — | Target mail domain for WKD generation (normalized to lowercase, e.g. `example.com`). |
-| `key_file` | No | `keys/public-pgp.txt` | Path to the ASCII-armored or binary public OpenPGP keyring file. |
-| `wkd_mode` | No | `advanced` | WKD lookup method: `advanced` (`openpgpkey.<domain>`) or `direct` (`<domain>`). |
-| `output_dir` | No | `dist` | Target directory where generated WKD assets, `_headers`, and `404.html` are written. |
-| `isolate_uids` | No | `true` | Strip non-matching UIDs from each exported WKD hash packet (`true` or `false`). |
-| `standalone_wkd` | No | `true` | Create an empty `404.html` in `output_dir` to disable Cloudflare Pages SPA fallback (`true` or `false`). Set to `false` when merging into an existing website build. |
+| `domain` | **Yes** | — | Mail domain (lowercased, a plain DNS name such as `example.com`). |
+| `key_file` | No | `keys/public-pgp.txt` | Public OpenPGP key file, ASCII-armored or binary. |
+| `wkd_mode` | No | `advanced` | `advanced` (`openpgpkey.<domain>`) or `direct` (`<domain>`). |
+| `output_dir` | No | `dist` | Directory for the generated assets, `_headers` and `404.html`. |
+| `isolate_uids` | No | `true` | Keep only the matching UID in each hash file (`true` or `false`). |
+| `standalone_wkd` | No | `true` | Create an empty `404.html` so Pages does not use SPA fallback. Set `false` when merging into an existing site. |
 
-## Generated Output Structure
+## Output
 
-In `advanced` mode with `standalone_wkd: "true"`, the action produces:
+In `advanced` mode the action produces (`direct` mode omits the domain directory):
 
 ```text
 dist/
 ├── 404.html
 ├── _headers
-└── .well-known/
-    └── openpgpkey/
-        └── example.com/
-            ├── policy
-            └── hu/
-                ├── <32-char-zbase32-hash-1>
-                └── <32-char-zbase32-hash-2>
+└── .well-known/openpgpkey/example.com/
+    ├── policy
+    └── hu/<32-char-zbase32-hash>
 ```
 
-In `direct` mode, the domain directory segment is omitted (`dist/.well-known/openpgpkey/hu/<hash>`).
+## Documentation
 
-## Preparing the Public Key File
-
-Export a clean ASCII-armored public key locally (do **not** use `--export-secret-keys`):
-
-```bash
-mkdir -p keys
-gpg --armor --export-options export-clean --export YOUR_KEY_FINGERPRINT > keys/public-pgp.txt
-```
+- [Deployment guide](./docs/deployment.md): Cloudflare and GitHub setup, verification, key renewal, troubleshooting.
+- [Roadmap](./ROADMAP.md): planned work and the Wrangler, `cf` and Workers migration assessment.
+- [Changelog](./CHANGELOG.md).
 
 ## Development
-
-Run the functional test suite (requires `gpg`; `shellcheck` is optional locally):
 
 ```bash
 shellcheck scripts/build-wkd.sh tests/run-tests.sh
 bash tests/run-tests.sh
 ```
 
-## Local Testing
+The tests need `gpg`. `shellcheck` is optional locally and runs in CI.
 
-You can run the underlying builder script directly on a local machine before pushing changes:
+## Versioning and license
 
-```bash
-env WKD_DOMAIN="example.com" \
-    KEY_FILE="keys/public-pgp.txt" \
-    WKD_MODE="advanced" \
-    OUTPUT_DIR="/tmp/wkd-test" \
-    ISOLATE_UIDS="true" \
-    STANDALONE_WKD="true" \
-    ./scripts/build-wkd.sh
-```
-
-Inspect the exported binary packets to verify UID isolation:
-
-```bash
-gpg --show-keys /tmp/wkd-test/.well-known/openpgpkey/example.com/hu/*
-rm -rf /tmp/wkd-test
-```
-
-## Post-Deployment Verification
-
-Once your Cloudflare Pages project is live and its custom domain (`openpgpkey.example.com`) has an active TLS certificate, verify headers, `404` behavior for unknown addresses, and end-to-end client discovery:
-
-```bash
-# 1. Check policy file headers and CORS
-curl -sI https://openpgpkey.example.com/.well-known/openpgpkey/example.com/policy
-
-# 2. Confirm HTTP 404 for non-existent WKD hashes
-curl -sI https://openpgpkey.example.com/.well-known/openpgpkey/example.com/hu/00000000000000000000000000000000
-
-# 3. Test live WKD lookup in a clean temporary GnuPG home
-TMP_GPG="$(mktemp -d)" && chmod 700 "$TMP_GPG"
-gpg --homedir "$TMP_GPG" --locate-external-keys alice@example.com
-rm -rf "$TMP_GPG"
-```
-
-## Versioning
-
-This project follows [Semantic Versioning 2.0.0](https://semver.org/) and documents notable changes in [CHANGELOG.md](./CHANGELOG.md).
-
-## License
-
-Released under the [MIT License](./LICENSE).
+[Semantic Versioning 2.0.0](https://semver.org/). Released under the [MIT License](./LICENSE).
