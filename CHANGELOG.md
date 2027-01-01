@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `docs/deployment.md`: end-to-end deployment guide (Cloudflare project, API token, GitHub environment, workflow, verification, key renewal, troubleshooting).
+- `ROADMAP.md`: planned work and the assessment of Wrangler, `cf` and Workers Static Assets for deployment.
+
+### Changed
+
+- README shortened to an overview, quick start and reference; setup, local testing and verification moved to the deployment guide.
+- README example uses `cloudflare/wrangler-action@v4`.
+
 ## [1.0.1] - 2026-12-31
 
 ### Fixed
